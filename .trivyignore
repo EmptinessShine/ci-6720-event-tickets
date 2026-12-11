@@ -1,0 +1,5 @@
+# Accepted risk: private-tier app/db instances behind NAT Gateway require
+# outbound HTTPS/HTTP (443/80) to 0.0.0.0/0 for AWS APIs, ECR, S3, SSM,
+# CloudWatch, and unattended-upgrades security patching.
+AVD-AWS-0104
+AWS-0104

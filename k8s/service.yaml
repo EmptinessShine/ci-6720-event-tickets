@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: campus-app
+  namespace: ci-rassul-kadyrov-6720
+  labels:
+    app: campus-app
+spec:
+  type: ClusterIP
+  selector:
+    app: campus-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
+      protocol: TCP
