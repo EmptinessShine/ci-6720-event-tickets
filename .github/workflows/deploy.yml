@@ -49,12 +49,11 @@ jobs:
           kubectl apply -f k8s/namespace.yaml
           kubectl apply -f k8s/db-service.yaml
           kubectl apply -f k8s/configmap.yaml
-          kubectl apply -f k8s/deployment.yaml
+          sed "s|774666651474.dkr.ecr.ap-southeast-2.amazonaws.com/ci-rassul-kadyrov-6720-app:latest|${{ steps.build.outputs.image }}|g" k8s/deployment.yaml | kubectl apply -f -
           kubectl apply -f k8s/service.yaml
           kubectl apply -f k8s/ingress.yaml
           kubectl apply -f k8s/hpa.yaml
 
-          kubectl -n "${K8S_NAMESPACE}" set image deployment/campus-app "app=${{ steps.build.outputs.image }}"
           kubectl -n "${K8S_NAMESPACE}" set env deployment/campus-app "APP_VERSION=${{ steps.build.outputs.tag }}" "GIT_SHA=${{ steps.build.outputs.short_sha }}"
           kubectl -n "${K8S_NAMESPACE}" rollout status deployment/campus-app --timeout=180s
           sleep 5
