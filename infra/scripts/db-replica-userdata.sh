@@ -5,8 +5,13 @@ export DEBIAN_FRONTEND=noninteractive
 # 1. Harden Linux & install packages
 apt-get update -y
 apt-get install -y --no-install-recommends \
-  awscli postgresql-16 postgresql-server-dev-16 git build-essential \
+  unzip postgresql-16 postgresql-server-dev-16 git build-essential \
   ca-certificates curl jq unattended-upgrades netcat-openbsd
+
+if ! command -v aws >/dev/null 2>&1; then
+  curl -sfL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip
+  unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/aws /tmp/awscliv2.zip
+fi
 
 dpkg-reconfigure -f noninteractive unattended-upgrades || true
 
