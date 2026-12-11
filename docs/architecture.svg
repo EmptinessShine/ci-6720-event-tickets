@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 760" width="1180" height="760" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#334155"/>
+    </marker>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1180" height="760" fill="#f8fafc"/>
+  <text x="28" y="34" font-size="20" font-weight="bold" fill="#0f172a">ci-rassul-kadyrov-6720 — Event Tickets Cloud Platform Architecture (AWS ap-southeast-2)</text>
+  <text x="28" y="54" font-size="12" fill="#475569">VPC: 10.44.0.0/16 | Cluster: k3s-on-autoscaled-vms (HPA 50%) | DB: Self-hosted PostgreSQL 16 (Primary + Streaming Replica) | RPO: 15 min | RTO: 4 h | Budget: $25/mo</text>
+
+  <!-- Internet & GitHub -->
+  <rect x="28" y="74" width="210" height="72" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="133" y="102" text-anchor="middle" font-size="13" font-weight="bold" fill="#0369a1">Internet Users</text>
+  <text x="133" y="122" text-anchor="middle" font-size="11" fill="#0c4a6e">HTTPS :443 (HTTP :80 → 301)</text>
+
+  <rect x="900" y="74" width="250" height="72" rx="10" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="1025" y="100" text-anchor="middle" font-size="13" font-weight="bold" fill="#5b21b6">GitHub Actions CI/CD</text>
+  <text x="1025" y="118" text-anchor="middle" font-size="11" fill="#4c1d95">ruff, pytest, gitleaks, tf validate, Trivy</text>
+  <text x="1025" y="134" text-anchor="middle" font-size="11" fill="#4c1d95">Deploy/Rollback via Self-Hosted Runner</text>
+
+  <!-- VPC Box -->
+  <rect x="28" y="170" width="840" height="562" rx="12" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+  <text x="44" y="194" font-size="14" font-weight="bold" fill="#0f172a">AWS VPC: ci-rassul-kadyrov-6720-vpc (10.44.0.0/16)</text>
+
+  <!-- AZ-a and AZ-b columns -->
+  <rect x="44" y="208" width="396" height="508" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6,4"/>
+  <text x="58" y="228" font-size="12" font-weight="bold" fill="#334155">Availability Zone: ap-southeast-2a</text>
+
+  <rect x="456" y="208" width="396" height="508" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6,4"/>
+  <text x="470" y="228" font-size="12" font-weight="bold" fill="#334155">Availability Zone: ap-southeast-2b</text>
+
+  <!-- Tier 1: Public Subnets -->
+  <rect x="58" y="242" width="368" height="106" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="70" y="260" font-size="11" font-weight="bold" fill="#047857">public-a (10.44.1.0/24) → IGW</text>
+  <rect x="278" y="272" width="134" height="56" rx="6" fill="#d1fae5" stroke="#059669"/>
+  <text x="345" y="296" text-anchor="middle" font-size="11" font-weight="bold" fill="#065f46">NAT Gateway</text>
+  <text x="345" y="312" text-anchor="middle" font-size="10" fill="#065f46">Single NAT (ADR-001)</text>
+
+  <rect x="470" y="242" width="368" height="106" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="482" y="260" font-size="11" font-weight="bold" fill="#047857">public-b (10.44.2.0/24) → IGW</text>
+
+  <!-- ALB Spanning Public Subnets -->
+  <rect x="80" y="274" width="180" height="62" rx="8" fill="#2563eb" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="170" y="297" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">Application Load Balancer</text>
+  <text x="170" y="314" text-anchor="middle" font-size="10" fill="#dbeafe">HTTPS :443 (ACM Cert)</text>
+  <text x="170" y="328" text-anchor="middle" font-size="10" fill="#dbeafe">Health Check: /readyz</text>
+
+  <!-- Tier 2: Private App Subnets -->
+  <rect x="58" y="362" width="368" height="180" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="70" y="380" font-size="11" font-weight="bold" fill="#1d4ed8">app-a (10.44.11.0/24) — Private (SG: sg-app ← sg-alb:30080)</text>
+
+  <rect x="70" y="392" width="166" height="68" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="153" y="412" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e3a8a">k3s-server (t3.small)</text>
+  <text x="153" y="428" text-anchor="middle" font-size="10" fill="#1e40af">10.44.11.10 | Control Plane</text>
+  <text x="153" y="444" text-anchor="middle" font-size="10" fill="#1e40af">GitHub Runner (IAM Profile)</text>
+
+  <rect x="248" y="392" width="166" height="68" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="331" y="412" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e3a8a">k3s-agent ASG (t3.small)</text>
+  <text x="331" y="428" text-anchor="middle" font-size="10" fill="#1e40af">Traefik NodePort :30080</text>
+  <text x="331" y="444" text-anchor="middle" font-size="10" fill="#1e40af">campus-app Pods (HPA 50%)</text>
+
+  <rect x="70" y="470" width="344" height="58" rx="6" fill="#e0e7ff" stroke="#4f46e5"/>
+  <text x="242" y="490" text-anchor="middle" font-size="11" font-weight="bold" fill="#312e81">Observability Namespace (ci-rassul-kadyrov-6720-obs)</text>
+  <text x="242" y="508" text-anchor="middle" font-size="10" fill="#3730a3">Prometheus + kube-state-metrics + Grafana + Fluent Bit DaemonSet</text>
+
+  <rect x="470" y="362" width="368" height="180" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="482" y="380" font-size="11" font-weight="bold" fill="#1d4ed8">app-b (10.44.12.0/24) — Private (ASG min=2, max=4)</text>
+
+  <rect x="486" y="392" width="336" height="68" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="654" y="412" text-anchor="middle" font-size="11" font-weight="bold" fill="#1e3a8a">k3s-agent ASG (t3.small, scheduled-peaks)</text>
+  <text x="654" y="428" text-anchor="middle" font-size="10" fill="#1e40af">Traefik DaemonSet :30080 + campus-app Pods</text>
+  <text x="654" y="444" text-anchor="middle" font-size="10" fill="#1e40af">Target Tracking 65% + Scheduled Scale-Out 13:00 UTC</text>
+
+  <rect x="486" y="470" width="336" height="58" rx="6" fill="#f1f5f9" stroke="#64748b"/>
+  <text x="654" y="492" text-anchor="middle" font-size="11" font-weight="bold" fill="#334155">Topology Spread Constraints</text>
+  <text x="654" y="510" text-anchor="middle" font-size="10" fill="#475569">Pods spread across 2a &amp; 2b | Endpoints/campus-db → 10.44.21.10</text>
+
+  <!-- Tier 3: Private DB Subnets + NACL -->
+  <rect x="58" y="556" width="368" height="144" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="70" y="574" font-size="11" font-weight="bold" fill="#c2410c">db-a (10.44.21.0/24) — Private + DB NACL (5432 ← sg-app only)</text>
+  <rect x="74" y="586" width="336" height="98" rx="6" fill="#ffedd5" stroke="#f97316"/>
+  <text x="242" y="606" text-anchor="middle" font-size="12" font-weight="bold" fill="#9a3412">PostgreSQL 16 Primary (t3.micro, 10.44.21.10)</text>
+  <text x="242" y="624" text-anchor="middle" font-size="10" fill="#7c2d12">credcheck (&gt;=13 + symbol) | admin, app_rw, app_ro</text>
+  <text x="242" y="640" text-anchor="middle" font-size="10" fill="#7c2d12">Separate 10GB EBS (/mnt/pgdata) + DLM 30d Snapshots</text>
+  <text x="242" y="656" text-anchor="middle" font-size="10" fill="#7c2d12">pg_dump → S3 every 15m (RPO) | node/postgres_exporter</text>
+
+  <rect x="470" y="556" width="368" height="144" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="482" y="574" font-size="11" font-weight="bold" fill="#c2410c">db-b (10.44.22.0/24) — Private + DB NACL</text>
+  <rect x="486" y="586" width="336" height="98" rx="6" fill="#ffedd5" stroke="#f97316"/>
+  <text x="654" y="606" text-anchor="middle" font-size="12" font-weight="bold" fill="#9a3412">PostgreSQL 16 Standby Replica (t3.micro, 10.44.22.10)</text>
+  <text x="654" y="624" text-anchor="middle" font-size="10" fill="#7c2d12">Physical Streaming Replication (replica_slot_1)</text>
+  <text x="654" y="640" text-anchor="middle" font-size="10" fill="#7c2d12">Separate 10GB EBS (/mnt/pgdata) + DLM 30d Snapshots</text>
+  <text x="654" y="656" text-anchor="middle" font-size="10" fill="#7c2d12">Failover Target (pg_ctl promote, RTO &lt; 1 min vs 4h)</text>
+
+  <!-- AWS Managed Platform Services (Right Column) -->
+  <rect x="900" y="170" width="250" height="562" rx="12" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+  <text x="1025" y="196" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">AWS Managed Services</text>
+
+  <rect x="916" y="216" width="218" height="84" rx="8" fill="#ffffff" stroke="#64748b"/>
+  <text x="1025" y="238" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">Amazon S3 Bucket</text>
+  <text x="1025" y="256" text-anchor="middle" font-size="10" fill="#475569">ci-rassul-kadyrov-6720-files</text>
+  <text x="1025" y="272" text-anchor="middle" font-size="10" fill="#475569">Versioning, SSE-S3, BPA ON, 30d Lifecycle</text>
+  <text x="1025" y="288" text-anchor="middle" font-size="10" fill="#475569">Presigned URLs + 15m pg_dump</text>
+
+  <rect x="916" y="316" width="218" height="74" rx="8" fill="#ffffff" stroke="#64748b"/>
+  <text x="1025" y="338" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">Amazon ECR</text>
+  <text x="1025" y="356" text-anchor="middle" font-size="10" fill="#475569">ci-rassul-kadyrov-6720-app</text>
+  <text x="1025" y="372" text-anchor="middle" font-size="10" fill="#475569">Immutable sha-* tags, Scan-on-Push</text>
+
+  <rect x="916" y="406" width="218" height="84" rx="8" fill="#ffffff" stroke="#64748b"/>
+  <text x="1025" y="428" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">IAM &amp; SSM Parameter Store</text>
+  <text x="1025" y="446" text-anchor="middle" font-size="10" fill="#475569">Least-privilege Instance Profiles</text>
+  <text x="1025" y="462" text-anchor="middle" font-size="10" fill="#475569">SecureString secrets + Session Manager</text>
+  <text x="1025" y="478" text-anchor="middle" font-size="10" fill="#475569">(Zero SSH keys, zero static AWS keys)</text>
+
+  <rect x="916" y="506" width="218" height="114" rx="8" fill="#ffffff" stroke="#64748b"/>
+  <text x="1025" y="528" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">CloudWatch &amp; SNS</text>
+  <text x="1025" y="546" text-anchor="middle" font-size="10" fill="#475569">Dashboard + Logs Insights (request_id)</text>
+  <text x="1025" y="562" text-anchor="middle" font-size="10" fill="#475569">5 Alarms: CPU &gt; 80%, 5xx &gt; 5/min,</text>
+  <text x="1025" y="578" text-anchor="middle" font-size="10" fill="#475569">Unhealthy Targets, p95 &gt; 0.5s, DB Disk</text>
+  <text x="1025" y="594" text-anchor="middle" font-size="10" fill="#475569">Log Groups: /app/pods, /ingress, /db</text>
+
+  <rect x="916" y="636" width="218" height="74" rx="8" fill="#ffffff" stroke="#64748b"/>
+  <text x="1025" y="658" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">AWS Budgets &amp; DLM</text>
+  <text x="1025" y="676" text-anchor="middle" font-size="10" fill="#475569">Monthly Cap: $25 USD (50/80/100%)</text>
+  <text x="1025" y="692" text-anchor="middle" font-size="10" fill="#475569">DLM EBS Snapshots (30d retention)</text>
+
+  <!-- Arrows -->
+  <line x1="170" y1="146" x2="170" y2="270" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <line x1="170" y1="336" x2="320" y2="390" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrowBlue)"/>
+  <line x1="220" y1="336" x2="620" y2="390" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arrowBlue)"/>
+  <line x1="331" y1="460" x2="242" y2="584" stroke="#ea580c" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="654" y1="460" x2="260" y2="584" stroke="#ea580c" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="410" y1="635" x2="484" y2="635" stroke="#ea580c" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="447" y="627" text-anchor="middle" font-size="9" font-weight="bold" fill="#9a3412">WAL</text>
+  <line x1="1025" y1="146" x2="1025" y2="314" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+</svg>

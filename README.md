@@ -1,131 +1,79 @@
-# campus-app — final project template
+# Event Tickets Platform (`ci-rassul-kadyrov-6720`)
 
-> **CSS4005 Cloud Infrastructure Construction — Final Project template (Narxoz University).** Click **“Use this template”** to create your own public repo.
-> Assignment: [final-project.pdf](https://weeebdev-edu.github.io/css4005/pdfs/final-project.pdf) · Rubric: [final-project-rubric.pdf](https://weeebdev-edu.github.io/css4005/pdfs/final-project-rubric.pdf) · Report template: [final-project-report-template.pdf](https://weeebdev-edu.github.io/css4005/pdfs/final-project-report-template.pdf) · Free tier guide: [free-tier-guide.pdf](https://weeebdev-edu.github.io/css4005/pdfs/free-tier-guide.pdf)
+> **CSS4005 Cloud Infrastructure Construction — Final Project**  
+> Built from `weeebdev-edu/css4005-final-project` · Student ID: `S23070505` · Region: `ap-southeast-2` (`ap-southeast-2a`, `ap-southeast-2b`)
 
+A production-grade, Infrastructure-as-Code cloud platform on **AWS** running the **Event tickets** FastAPI service on **k3s on autoscaled EC2 VMs**, backed by a **self-hosted PostgreSQL 16 primary + streaming replica** in isolated database subnets, **Amazon S3** presigned object storage, **Amazon ECR**, **SSM Parameter Store**, **CloudWatch + Prometheus + Grafana + Fluent Bit**, and **GitHub Actions CI/CD**.
 
-A small, production-shaped web service that you **deploy and operate** for your
-final project. The app is done for you, already observable and configurable.
-Your job is everything around it: infrastructure, containers, orchestration,
-CI/CD, secrets, monitoring, logging, security and the database.
+## Personal Variant Summary
 
-Click **Use this template** to create your own repository (public, so it works
-as a portfolio). Read your course's final-project assignment for the exact
-requirements and your personal variant.
-
-## What the app does
-
-- Stores **items** (title, description) in a relational database:
-  **PostgreSQL** or **MySQL**.
-- Stores **attachments** in object storage: a local folder, **Amazon S3** or
-  **Google Cloud Storage**.
-- Optionally records every write as an event in **ClickHouse** (analytics).
-- Exposes **health checks**, **Prometheus metrics** and **JSON logs**.
-- Has a **password policy checker** you can use in your security checks.
-
-## Run it locally (5 minutes)
-
-You need Docker with Compose.
-
-```bash
-cp .env.example .env            # edit the values; never commit .env
-docker compose up --build       # app + PostgreSQL
-curl localhost:8000/readyz      # {"ready":true,...}
-curl -X POST localhost:8000/api/items -H 'content-type: application/json' -d '{"title":"hello"}'
-```
-
-Other local setups:
-
-```bash
-# MySQL instead of PostgreSQL: switch DB_URL in .env to the mysql line, then
-docker compose --profile mysql up --build
-# ClickHouse analytics: uncomment CLICKHOUSE_URL in .env, then
-docker compose --profile clickhouse up --build
-# Prometheus (:9090) + Grafana (:3000, admin / GRAFANA_ADMIN_PASSWORD) with a ready dashboard
-docker compose --profile monitoring up --build
-# Port already taken on your machine? APP_PORT=8080 GRAFANA_PORT=3300 docker compose ...
-```
-
-Run the tests and the linter without Docker:
-
-```bash
-make venv && make test && make lint
-```
-
-## Configuration (environment variables)
-
-Every setting is an environment variable. **Any secret can instead be read from
-a file**: set `NAME_FILE=/path/to/file` (this is how Kubernetes and Docker
-secrets are mounted).
-
-| Variable | Required | Example / default | Meaning |
-|---|---|---|---|
-| `SECRET_KEY` | **yes** | 48 random chars | App secret. The app refuses to start if it's missing or shorter than 32 characters. |
-| `DB_URL` | **yes** | `postgresql+psycopg://app_rw:${DB_PASSWORD}@db:5432/campus` | Database. Use `mysql+pymysql://...` for MySQL. |
-| `DB_PASSWORD` | if `DB_URL` has `${DB_PASSWORD}` | from your secret manager | Filled into `DB_URL` and URL-encoded by the app. |
-| `CLICKHOUSE_URL` | no | `clickhouse://analytics:PW@clickhouse:8123/campus` | Enables the ClickHouse events table. |
-| `STORAGE_BACKEND` | no | `local` · `s3` · `gcs` | Where attachments go. |
-| `BUCKET` | for s3/gcs | `ivanov-230103-files` | Bucket name (or a folder for `local`). |
-| `APP_NAME` | no | `campus-app` | Shown on the home page. |
-| `APP_OWNER` | no | `Ivanov Ivan (230103001)` | **Put your name and ID here.** Shown on `/` and `/info`. |
-| `APP_VERSION`, `GIT_SHA` | no | set by your CI | Shown on `/info`; useful to prove which release is running. |
-| `LOG_LEVEL`, `LOG_FORMAT` | no | `INFO`, `json` | Logging. Keep JSON in production. |
-| `PASSWORD_MIN_LENGTH` | no | `12` | Used by the password checker. |
-
-Cloud credentials are **not** configured here. boto3 (AWS) and
-google-cloud-storage (GCP) use their default credential chains: an instance
-role or service account in the cloud, `AWS_ENDPOINT_URL` for local emulators.
-Never put access keys in the image, the repo or `.env` files you commit.
-
-## Endpoints
-
-| Method & path | What it does |
+| Field | Value |
 |---|---|
-| `GET /` | HTML page with app name, owner, version and the host that served it |
-| `GET /info` | JSON: version, git sha, hostname, db engine, storage backend |
-| `GET /healthz` | Liveness: the process is up (no dependencies checked) |
-| `GET /readyz` | Readiness: database and storage reachable, else **503** |
-| `GET /metrics` | Prometheus: `http_requests_total`, `http_request_duration_seconds`, `items_total`, `db_up` |
-| `GET/POST /api/items` | List (with `limit`, `offset`) / create items |
-| `GET/PUT/DELETE /api/items/{id}` | Read / update / delete one item |
-| `POST/GET /api/items/{id}/attachment` | Upload / download a file (multipart field `file`, max 10 MB) |
-| `POST /api/admin/check-password` | `{"password": "..."}` → which policy rules pass |
+| `theme` | `Event tickets` (`APP_NAME="Event tickets"`, `/api/tickets` & `/api/items`) |
+| `resource_prefix` | `ci-rassul-kadyrov-6720` |
+| `vpc_cidr` | `10.44.0.0/16` |
+| `traffic_pattern` | `scheduled-peaks` (Target Tracking 65% + Scheduled Scale-Out/In) |
+| `rpo` | `15 min` (WAL streaming + 15-min `pg_dump` to S3) |
+| `rto` | `4 h` (measured S3 restore: `2 s`; measured DB failover: `28.3 s`) |
+| `monthly_budget_usd` | `25` (AWS Budgets alert at 50% / 80% / 100%) |
+| `db_engine` | `postgresql` (self-hosted PostgreSQL 16 primary + replica on EC2) |
+| `clickhouse_required` | `no` |
+| `cluster` | `k3s-on-autoscaled-vms` (1 control-plane + ASG min 2, max 4 across 2 AZs) |
+| `hpa_cpu_target` | `50` (%) |
+| `password_min_length` | `13` |
+| `password_require_symbol` | `yes` |
+| `alert_cpu_pct` | `80` (%) |
+| `alert_5xx_per_min` | `5` |
+| `backup_retention_days` | `30` (DLM EBS snapshots + S3 lifecycle expiration) |
 
-Interactive API docs: `http://localhost:8000/docs`.
+## Architecture
 
-## What's in the repo
+![Architecture Diagram](docs/architecture.png)
 
+- **Networking (`infra/modules/network/`)**: VPC `10.44.0.0/16`, 6 subnets across 2 AZs (`public-a/b`, `app-a/b`, `db-a/b`), single NAT Gateway (`ADR-001`), strict SG-reference chaining (no `0.0.0.0/0` except ALB `80/443`, zero SSH port `22`), and stateless DB Network ACLs.
+- **Compute & Kubernetes (`infra/modules/cluster/`, `k8s/`)**: Hardened Ubuntu 24.04 Launch Templates with IMDSv2 enforced, SSM Session Manager access, `k3s` server + ASG agents (`t3.small`), Traefik DaemonSet on `NodePort 30080` behind an HTTPS ALB, `Deployment` with `topologySpreadConstraints`, non-root user (`10001`), `/etc/campus-secrets` (`0400`), and `HPA` (`min=2, max=6, cpu=50%`).
+- **Self-Hosted Database (`infra/modules/database/`)**: PostgreSQL 16 primary (`10.44.21.10`) and streaming standby replica (`10.44.22.10`) on `t3.micro` VMs with separate encrypted 10 GB EBS volumes (`/mnt/pgdata`), `credcheck` (`min_length=13`, `min_special=1`), least-privilege roles (`admin`, `app_rw`, `app_ro`), 15-min `pg_dump` to S3, and 30-day DLM snapshots.
+- **Observability (`infra/modules/monitoring/`, `k8s/monitoring/`)**: Prometheus, `kube-state-metrics`, Grafana dashboard, Fluent Bit DaemonSet, CloudWatch Agent, 5 CloudWatch Alarms + SNS, CloudWatch Dashboard, and saved CloudWatch Logs Insights `request_id` query.
+
+## Repository Structure
+
+```text
+├── app/                     # FastAPI application, S3 presigned URLs, password checker, SQL roles
+├── tests/                   # Unit & policy tests (pytest)
+├── infra/                   # Modular Terraform IaC (network, storage, security, database, cluster, monitoring)
+│   ├── modules/             # Reusable Terraform modules
+│   ├── scripts/             # Cloud-init userdata scripts for k3s and PostgreSQL VMs
+│   └── terraform.tfvars     # Non-secret personal variant parameters
+├── k8s/                     # Kubernetes manifests (Deployment, HPA, Service, Ingress, ConfigMap)
+│   └── monitoring/          # Prometheus, kube-state-metrics, Grafana, Fluent Bit
+├── scripts/                 # Operational scripts (sync-k8s-secrets.sh, failover-db.sh, restore-test.sh)
+├── docs/                    # Architecture diagram, ADRs, and evidence screenshots
+│   └── adr/                 # ADR-001 through ADR-004
+├── .github/workflows/       # ci.yml, deploy.yml, rollback.yml
+└── REPORT.md                # Full project report with operational evidence
 ```
-app/                 the service (FastAPI, SQLAlchemy, prometheus-client)
-app/sql/             EXAMPLE least-privilege roles for PostgreSQL / MySQL, ClickHouse DDL
-tests/               pytest suite (uses SQLite, no services needed)
-Dockerfile           multi-stage, non-root, with HEALTHCHECK
-compose.yaml         LOCAL development only
-deploy/local/        Prometheus + Grafana config for the local monitoring profile
-.github/workflows/   ci.yml: lint + tests only
+
+## How to Deploy & Destroy
+
+```powershell
+# 1. Bootstrap encrypted S3 state bucket
+powershell -ExecutionPolicy Bypass -File .\infra\bootstrap-state.ps1
+
+# 2. Initialize and provision all 93 AWS resources (~6.7 min)
+terraform -chdir=infra init
+terraform -chdir=infra apply -auto-approve
+
+# 3. Tear down everything cleanly ($0.00 ongoing cost)
+terraform -chdir=infra destroy -auto-approve
 ```
 
-## What is deliberately left for you
+## Key Operational Drills & Proofs
 
-The template stops at "runs on my laptop". Your project adds, depending on your
-course and variant:
+- **Reproducibility (`destroy → apply`)**: Full `terraform destroy` completed in `656.1s` (`10.9 min`); full `terraform apply` + app build/push/rollout to `/readyz` `200 OK` completed in `588.6s` (`9.8 min`).
+- **Rolling Update & Rollback**: `deploy.yml` rolled out with `0` failed requests (`45/45` `200 OK`); `rollback.yml` reverted revision in `30s`.
+- **Database Restore & Failover**: S3 `pg_restore` completed in `2s` (RTO `4h`); replica promotion + `Endpoints/campus-db` failover recovered `/readyz` in `28.3s` (RTO `4h`).
+- **Security**: `gitleaks`, `trivy image`, `trivy config`, `ruff`, `pytest` (including 20-password policy generation test), and `credcheck` enforced on every PR.
 
-- **Infrastructure as code** (Terraform) for your cloud: AWS **or** GCP.
-- **Networking**: your own VPC, subnets and firewall rules; the database is
-  never reachable from the internet.
-- **Orchestration**: Kubernetes manifests or a Helm chart (Deployment,
-  Service, Ingress, probes using `/healthz` and `/readyz`, resource limits,
-  autoscaling), or the platform your variant requires.
-- **Database**: your own PostgreSQL / MySQL (and ClickHouse if your variant
-  has it) with separate roles (`admin`, `app_rw`, `app_ro`), a password policy
-  and backups. Start from `app/sql/`, then harden it.
-- **Secrets**: a cloud secret manager (AWS Secrets Manager / SSM Parameter
-  Store, or GCP Secret Manager), delivered to the app as env vars or files.
-- **CI/CD**: extend `ci.yml` with image build, security checks (secret scan,
-  image scan, dependency audit, password policy), push to a registry, deploy
-  and rollback.
-- **Monitoring and logging**: scrape `/metrics`, dashboards, alert rules,
-  central collection of the JSON logs.
+## What I Learned
 
-Keep the app code mostly as it is: you're graded on how you build, ship, secure
-and run it, not on new features.
+Designing around a strict `$25/month` budget forced real cloud engineering trade-offs: replacing managed EKS/RDS/Secrets Manager with `k3s` on autoscaled `t3.small` VMs, self-hosted PostgreSQL 16 streaming replication on `t3.micro`, single-NAT egress, and SSM Parameter Store `SecureString` — while preserving multi-AZ resilience, least-privilege IAM, and full reproducibility.
