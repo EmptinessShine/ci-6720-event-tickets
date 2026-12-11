@@ -95,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "request",
                     extra={
                         "request_id": request_id,
+                        "amzn_trace_id": request.headers.get("x-amzn-trace-id", ""),
                         "method": request.method,
                         "path": request.url.path,
                         "status": status,
@@ -107,7 +108,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return (
             f"<!doctype html><title>{html.escape(settings.app_name)}</title>"
             f"<h1>{html.escape(settings.app_name)}</h1>"
-            f"<p>Owner: <b>{html.escape(settings.app_owner)}</b></p>"
+            f"<p>Campus Event Ticketing Platform · Owner: <b>{html.escape(settings.app_owner)}</b></p>"
             f"<p>Version {html.escape(settings.app_version)} · served by {html.escape(HOSTNAME)}</p>"
         )
 
@@ -143,12 +144,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
 
     @app.get("/api/items", response_model=list[ItemOut])
+    @app.get("/api/tickets", response_model=list[ItemOut])
     def list_items(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0)):
         with db.session() as s:
             rows = s.scalars(select(Item).order_by(Item.id).limit(limit).offset(offset)).all()
             return [to_out(i) for i in rows]
 
     @app.post("/api/items", response_model=ItemOut, status_code=201)
+    @app.post("/api/tickets", response_model=ItemOut, status_code=201)
     def create_item(body: ItemIn):
         with db.session() as s:
             item = Item(title=body.title, description=body.description)
@@ -164,11 +167,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return item
 
     @app.get("/api/items/{item_id}", response_model=ItemOut)
+    @app.get("/api/tickets/{item_id}", response_model=ItemOut)
     def get_item(item_id: int):
         with db.session() as s:
             return to_out(get_or_404(s, item_id))
 
     @app.put("/api/items/{item_id}", response_model=ItemOut)
+    @app.put("/api/tickets/{item_id}", response_model=ItemOut)
     def update_item(item_id: int, body: ItemIn):
         with db.session() as s:
             item = get_or_404(s, item_id)
@@ -178,6 +183,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return to_out(item)
 
     @app.delete("/api/items/{item_id}", status_code=204)
+    @app.delete("/api/tickets/{item_id}", status_code=204)
     def delete_item(item_id: int):
         with db.session() as s:
             s.delete(get_or_404(s, item_id))
@@ -186,6 +192,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return Response(status_code=204)
 
     @app.post("/api/items/{item_id}/attachment", response_model=ItemOut)
+    @app.post("/api/tickets/{item_id}/attachment", response_model=ItemOut)
     async def upload(item_id: int, file: UploadFile):
         data = await file.read()
         if len(data) > 10 * 1024 * 1024:
@@ -201,6 +208,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return to_out(item)
 
     @app.get("/api/items/{item_id}/attachment")
+    @app.get("/api/tickets/{item_id}/attachment")
     def download(item_id: int):
         with db.session() as s:
             item = get_or_404(s, item_id)
@@ -210,9 +218,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             headers = {"content-disposition": f'attachment; filename="{item.attachment_name}"'}
             return Response(data, media_type=item.attachment_type or "application/octet-stream", headers=headers)
 
+    @app.get("/api/items/{item_id}/attachment/url")
+    @app.get("/api/tickets/{item_id}/attachment/url")
+    def attachment_presigned_url(item_id: int, expires_in: int = Query(60, ge=10, le=300)):
+        with db.session() as s:
+            item = get_or_404(s, item_id)
+            if not item.attachment_key:
+                raise HTTPException(404, "no attachment")
+            return {
+                "url": storage.presigned_url(item.attachment_key, expires_in=expires_in),
+                "expires_in": expires_in,
+                "attachment_name": item.attachment_name,
+            }
+
     @app.post("/api/admin/check-password")
     def password_policy(body: PasswordIn):
-        return check_password(body.password, settings.password_min_length)
+        return check_password(body.password, settings.password_min_length, settings.password_require_symbol)
 
     return app
 

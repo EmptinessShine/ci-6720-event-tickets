@@ -1,0 +1,41 @@
+name: rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: "Optional Kubernetes rollout revision number (leave empty for previous revision)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: [self-hosted, ci-6720]
+    env:
+      AWS_DEFAULT_REGION: ap-southeast-2
+      K8S_NAMESPACE: ci-rassul-kadyrov-6720
+    steps:
+      - name: Roll back campus-app deployment
+        run: |
+          export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+          if [ -n "${{ github.event.inputs.revision }}" ]; then
+            kubectl -n "${K8S_NAMESPACE}" rollout undo deployment/campus-app --to-revision="${{ github.event.inputs.revision }}"
+          else
+            kubectl -n "${K8S_NAMESPACE}" rollout undo deployment/campus-app
+          fi
+          kubectl -n "${K8S_NAMESPACE}" rollout status deployment/campus-app --timeout=180s
+          sleep 5
+
+      - name: Verify rolled-back service via ALB HTTPS
+        run: |
+          ALB_DNS=$(aws elbv2 describe-load-balancers --names ci-rassul-kadyrov-6720-alb --query "LoadBalancers[0].DNSName" --output text)
+          curl -kfsS "https://${ALB_DNS}/readyz"
+          echo ""
+          curl -kfsS "https://${ALB_DNS}/info"
+          echo ""
+          export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+          kubectl -n "${K8S_NAMESPACE}" rollout history deployment/campus-app

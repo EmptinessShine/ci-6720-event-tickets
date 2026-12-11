@@ -1,31 +1,54 @@
--- EXAMPLE least-privilege roles for PostgreSQL. Adapt it; don't run it blindly.
--- Run as a superuser, e.g.:
---   psql -h <db-host> -U postgres -d campus -v admin_pw="'...'" -v rw_pw="'...'" -v ro_pw="'...'" -f postgres_roles.sql
--- Passwords come from your secret manager, never from this file.
+-- Hardened least-privilege roles & credcheck password policy for PostgreSQL 16.
+-- Run as superuser (postgres):
+--   psql -U postgres -d campus -v admin_pw="'...'" -v rw_pw="'...'" -v ro_pw="'...'" -v repl_pw="'...'" -f postgres_roles.sql
+-- Passwords come from AWS SSM Parameter Store at boot, never from git.
 
--- Enforce a password policy on the server too (PostgreSQL has no built-in
--- length rule: use the passwordcheck module, or check before you set it).
 SET password_encryption = 'scram-sha-256';
 
-CREATE ROLE admin   LOGIN PASSWORD :admin_pw CREATEROLE;
-CREATE ROLE app_rw  LOGIN PASSWORD :rw_pw   CONNECTION LIMIT 50;
-CREATE ROLE app_ro  LOGIN PASSWORD :ro_pw   CONNECTION LIMIT 10;
+CREATE EXTENSION IF NOT EXISTS credcheck;
+
+ALTER SYSTEM SET credcheck.password_min_length = 13;
+ALTER SYSTEM SET credcheck.password_min_special = 1;
+ALTER SYSTEM SET credcheck.password_min_digit = 1;
+ALTER SYSTEM SET credcheck.password_min_upper = 1;
+ALTER SYSTEM SET credcheck.password_min_lower = 1;
+SELECT pg_reload_conf();
+
+CREATE ROLE admin LOGIN PASSWORD :admin_pw CREATEROLE;
+CREATE ROLE app_rw LOGIN PASSWORD :rw_pw CONNECTION LIMIT 50;
+CREATE ROLE app_ro LOGIN PASSWORD :ro_pw CONNECTION LIMIT 15;
+CREATE ROLE replicator WITH REPLICATION LOGIN PASSWORD :repl_pw CONNECTION LIMIT 5;
 
 REVOKE ALL ON DATABASE campus FROM PUBLIC;
 GRANT CONNECT ON DATABASE campus TO admin, app_rw, app_ro;
 
--- PostgreSQL 15+ no longer lets PUBLIC create objects in "public".
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE, CREATE ON SCHEMA public TO admin;
 GRANT USAGE ON SCHEMA public TO app_rw, app_ro;
 
--- The app creates its tables on startup, so app_rw also needs CREATE once;
--- in a hardened setup the tables are created by admin (migrations) instead.
-GRANT CREATE ON SCHEMA public TO app_rw;
+-- Schema created by admin (never by app_rw)
+CREATE TABLE IF NOT EXISTS public.items (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(200) NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP NOT NULL DEFAULT (NOW() AT TIME ZONE 'UTC'),
+    attachment_key VARCHAR(300),
+    attachment_name VARCHAR(200),
+    attachment_type VARCHAR(100)
+);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_rw;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_rw;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO app_ro;
+ALTER TABLE public.items OWNER TO admin;
+ALTER SEQUENCE public.items_id_seq OWNER TO admin;
 
--- Tables created later by app_rw are readable by app_ro as well.
-ALTER DEFAULT PRIVILEGES FOR ROLE app_rw IN SCHEMA public GRANT SELECT ON TABLES TO app_ro;
+-- Least-privilege DML only for app_rw (NO CREATE, NO DROP, NO TRUNCATE)
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.items TO app_rw;
+GRANT USAGE, SELECT ON SEQUENCE public.items_id_seq TO app_rw;
+
+-- Read-only for app_ro
+GRANT SELECT ON TABLE public.items TO app_ro;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_rw;
+ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public
+    GRANT SELECT ON TABLES TO app_ro;

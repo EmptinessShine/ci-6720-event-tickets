@@ -1,0 +1,71 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: [self-hosted, ci-6720]
+    env:
+      AWS_DEFAULT_REGION: ap-southeast-2
+      ECR_REPO: ci-rassul-kadyrov-6720-app
+      K8S_NAMESPACE: ci-rassul-kadyrov-6720
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build, scan, and push immutable image to ECR
+        id: build
+        run: |
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_DEFAULT_REGION}.amazonaws.com"
+          SHORT_SHA=$(git rev-parse --short=12 HEAD)
+          TAG="sha-${SHORT_SHA}"
+          IMAGE="${REGISTRY}/${ECR_REPO}:${TAG}"
+
+          aws ecr get-login-password --region "${AWS_DEFAULT_REGION}" | docker login --username AWS --password-stdin "${REGISTRY}"
+          docker build -t "${IMAGE}" .
+          docker push "${IMAGE}"
+
+          echo "Waiting for ECR image scan..."
+          aws ecr wait image-scan-complete --repository-name "${ECR_REPO}" --image-id "imageTag=${TAG}" || true
+          aws ecr describe-image-scan-findings --repository-name "${ECR_REPO}" --image-id "imageTag=${TAG}" \
+            --query "imageScanFindings.findingSeverityCounts" --output json || true
+
+          echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Sync secrets from SSM Parameter Store and deploy to k3s
+        run: |
+          export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+          bash scripts/sync-k8s-secrets.sh
+
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/db-service.yaml
+          kubectl apply -f k8s/configmap.yaml
+          kubectl apply -f k8s/deployment.yaml
+          kubectl apply -f k8s/service.yaml
+          kubectl apply -f k8s/ingress.yaml
+          kubectl apply -f k8s/hpa.yaml
+
+          kubectl -n "${K8S_NAMESPACE}" set image deployment/campus-app "app=${{ steps.build.outputs.image }}"
+          kubectl -n "${K8S_NAMESPACE}" set env deployment/campus-app "APP_VERSION=${{ steps.build.outputs.tag }}" "GIT_SHA=${{ steps.build.outputs.short_sha }}"
+          kubectl -n "${K8S_NAMESPACE}" rollout status deployment/campus-app --timeout=180s
+          sleep 5
+
+      - name: Smoke test via ALB HTTPS
+        run: |
+          ALB_DNS=$(aws elbv2 describe-load-balancers --names ci-rassul-kadyrov-6720-alb --query "LoadBalancers[0].DNSName" --output text)
+          curl -kfsS "https://${ALB_DNS}/readyz"
+          echo ""
+          curl -kfsS "https://${ALB_DNS}/info"
+          echo ""
+          export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+          kubectl -n "${K8S_NAMESPACE}" get pods -o wide
+          kubectl -n "${K8S_NAMESPACE}" rollout history deployment/campus-app
