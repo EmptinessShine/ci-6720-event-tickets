@@ -6,6 +6,10 @@ variable "aws_region" {
   type = string
 }
 
+variable "vpc_id" {
+  type = string
+}
+
 variable "availability_zones" {
   type = list(string)
 }
@@ -89,7 +93,7 @@ resource "aws_lb_target_group" "app" {
   name     = "${var.resource_prefix}-tg"
   port     = 30080
   protocol = "HTTP"
-  vpc_id   = data.aws_subnet.public_0.vpc_id
+  vpc_id   = var.vpc_id
 
   health_check {
     enabled             = true
@@ -106,10 +110,6 @@ resource "aws_lb_target_group" "app" {
   tags = {
     Name = "${var.resource_prefix}-tg"
   }
-}
-
-data "aws_subnet" "public_0" {
-  id = var.public_subnet_ids[0]
 }
 
 resource "aws_lb_listener" "http" {

@@ -47,6 +47,7 @@ module "cluster" {
   source               = "./modules/cluster"
   resource_prefix      = var.resource_prefix
   aws_region           = var.aws_region
+  vpc_id               = module.network.vpc_id
   availability_zones   = var.availability_zones
   public_subnet_ids    = module.network.public_subnet_ids
   app_subnet_ids       = module.network.app_subnet_ids
