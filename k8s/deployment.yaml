@@ -54,9 +54,9 @@ spec:
                 name: campus-app-config
           env:
             - name: SECRET_KEY_FILE
-              value: "/run/secrets/secret_key"
+              value: "/etc/campus-secrets/secret_key"
             - name: DB_PASSWORD_FILE
-              value: "/run/secrets/db_password"
+              value: "/etc/campus-secrets/db_password"
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: false
@@ -85,7 +85,7 @@ spec:
             timeoutSeconds: 3
           volumeMounts:
             - name: app-secrets
-              mountPath: /run/secrets
+              mountPath: /etc/campus-secrets
               readOnly: true
       volumes:
         - name: app-secrets
