@@ -223,7 +223,7 @@ resource "aws_volume_attachment" "db_replica_data" {
 # --- DLM EBS Snapshot Lifecycle Policy (retention = 30 days) ---
 
 resource "aws_dlm_lifecycle_policy" "db_snapshots" {
-  description        = "${var.resource_prefix} PostgreSQL EBS data volume snapshots (${var.backup_retention_days}d retention)"
+  description        = "${var.resource_prefix} PostgreSQL EBS snapshots ${var.backup_retention_days}d retention"
   execution_role_arn = var.dlm_role_arn
   state              = "ENABLED"
 
