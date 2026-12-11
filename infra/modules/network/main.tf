@@ -212,11 +212,35 @@ resource "aws_security_group" "app" {
   }
 
   egress {
-    description = "Egress via NAT to ECR/SSM/S3/DB"
+    description = "HTTPS egress via NAT to AWS APIs/ECR/SSM/S3"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "HTTP egress via NAT for Ubuntu apt security updates"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "DNS egress"
+    from_port   = 53
+    to_port     = 53
+    protocol    = "udp"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
+  egress {
+    description = "Intra-cluster and DB tier egress"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.vpc_cidr]
   }
 
   tags = {
@@ -272,11 +296,27 @@ resource "aws_security_group" "db" {
   }
 
   egress {
-    description = "Egress via NAT for packages, S3 backups, SSM, CloudWatch"
+    description = "HTTPS egress via NAT for AWS S3/SSM/CloudWatch/GitHub credcheck"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "HTTP egress via NAT for Ubuntu apt security updates"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "VPC internal egress (DNS + replication)"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.vpc_cidr]
   }
 
   tags = {
