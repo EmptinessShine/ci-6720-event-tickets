@@ -35,6 +35,7 @@ class Settings:
     log_level: str
     log_format: str
     password_min_length: int
+    password_require_symbol: bool
 
     @property
     def db_engine(self) -> str:
@@ -74,8 +75,8 @@ def load_settings() -> Settings:
         raise ConfigError(f"BUCKET is required for STORAGE_BACKEND={backend}")
 
     return Settings(
-        app_name=env("APP_NAME", "campus-app"),
-        app_owner=env("APP_OWNER", "unknown student"),
+        app_name=env("APP_NAME", "Event tickets"),
+        app_owner=env("APP_OWNER", "S23070505"),
         app_version=env("APP_VERSION", "dev"),
         git_sha=env("GIT_SHA", ""),
         db_url=db_url,
@@ -85,5 +86,6 @@ def load_settings() -> Settings:
         secret_key=secret_key,
         log_level=(env("LOG_LEVEL", "INFO") or "INFO").upper(),
         log_format=(env("LOG_FORMAT", "json") or "json").lower(),
-        password_min_length=int(env("PASSWORD_MIN_LENGTH", "12") or 12),
+        password_min_length=int(env("PASSWORD_MIN_LENGTH", "13") or 13),
+        password_require_symbol=(env("PASSWORD_REQUIRE_SYMBOL", "true") or "true").lower() in ("1", "true", "yes"),
     )

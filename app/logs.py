@@ -5,7 +5,7 @@ import logging
 import sys
 from datetime import UTC, datetime
 
-EXTRA_FIELDS = ("request_id", "method", "path", "status", "duration_ms", "event")
+EXTRA_FIELDS = ("request_id", "amzn_trace_id", "method", "path", "status", "duration_ms", "event")
 
 
 class JsonFormatter(logging.Formatter):

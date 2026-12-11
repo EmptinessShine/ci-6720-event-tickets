@@ -24,19 +24,30 @@ class LocalStorage:
     def check(self) -> bool:
         return self.root.is_dir()
 
+    def presigned_url(self, key: str, expires_in: int = 60) -> str:
+        return f"/local-uploads/{key}?expires_in={expires_in}"
+
 
 class S3Storage:
     def __init__(self, bucket: str):
         import boto3
+        from botocore.config import Config
 
         self.bucket = bucket
-        self.client = boto3.client("s3")
+        self.client = boto3.client("s3", config=Config(signature_version="s3v4"))
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
         self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
 
     def get(self, key: str) -> bytes:
         return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+
+    def presigned_url(self, key: str, expires_in: int = 60) -> str:
+        return self.client.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": self.bucket, "Key": key},
+            ExpiresIn=expires_in,
+        )
 
     def check(self) -> bool:
         try:

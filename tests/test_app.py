@@ -64,8 +64,50 @@ def test_password_checker(client):
     weak = client.post("/api/admin/check-password", json={"password": "password"}).json()
     assert weak["ok"] is False
     assert weak["rules"]["not_common"] is False
+
+    too_short = client.post("/api/admin/check-password", json={"password": "Abc123" + "!@#456"}).json()
+    assert too_short["ok"] is False
+    assert too_short["min_length"] == 13
+    assert too_short["rules"]["min_length"] is False
+
+    no_symbol = client.post("/api/admin/check-password", json={"password": "Abcdefg" + "123456"}).json()
+    assert no_symbol["ok"] is False
+    assert no_symbol["require_symbol"] is True
+    assert no_symbol["rules"]["has_symbol"] is False
+
     assert check_password("Str0ng!Passw0rd#2026")["ok"] is True
-    assert check_password("Short1!", min_length=12)["rules"]["min_length"] is False
+    assert check_password("Short1!", min_length=13)["rules"]["min_length"] is False
+
+
+def test_generated_passwords_satisfy_variant_policy():
+    import secrets
+    import string
+
+    alphabet = string.ascii_letters + string.digits + "!@#%^&*-_+="
+    for _ in range(20):
+        candidate = (
+            secrets.choice(string.ascii_uppercase)
+            + secrets.choice(string.ascii_lowercase)
+            + secrets.choice(string.digits)
+            + secrets.choice("!@#%^&*-_+=")
+            + "".join(secrets.choice(alphabet) for _ in range(12))
+        )
+        res = check_password(candidate, min_length=13, require_symbol=True)
+        assert res["ok"] is True, f"Generated password failed policy: {res}"
+
+
+def test_tickets_alias_and_presigned_url(client):
+    r = client.post("/api/tickets", json={"title": "Concert VIP", "description": "Row A"})
+    assert r.status_code == 201
+    ticket_id = r.json()["id"]
+    assert client.get(f"/api/tickets/{ticket_id}").json()["title"] == "Concert VIP"
+    client.post(f"/api/tickets/{ticket_id}/attachment", files={"file": ("pass.pdf", b"pdfdata", "application/pdf")})
+    url_resp = client.get(f"/api/tickets/{ticket_id}/attachment/url?expires_in=45")
+    assert url_resp.status_code == 200
+    body = url_resp.json()
+    assert body["expires_in"] == 45
+    assert body["attachment_name"] == "pass.pdf"
+    assert "url" in body
 
 
 def test_secret_key_required(monkeypatch):
