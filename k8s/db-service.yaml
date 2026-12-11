@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: campus-db
+  namespace: ci-rassul-kadyrov-6720
+spec:
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+      protocol: TCP
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: campus-db
+  namespace: ci-rassul-kadyrov-6720
+subsets:
+  - addresses:
+      - ip: 10.44.21.10
+    ports:
+      - name: postgres
+        port: 5432
+        protocol: TCP
