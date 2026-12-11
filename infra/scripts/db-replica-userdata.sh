@@ -5,7 +5,7 @@ export DEBIAN_FRONTEND=noninteractive
 # 1. Harden Linux & install packages
 apt-get update -y
 apt-get install -y --no-install-recommends \
-  unzip postgresql-16 postgresql-server-dev-16 git build-essential \
+  unzip postgresql-16 postgresql-server-dev-16 libkrb5-dev git build-essential \
   ca-certificates curl jq unattended-upgrades netcat-openbsd
 
 if ! command -v aws >/dev/null 2>&1; then
