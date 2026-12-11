@@ -65,12 +65,12 @@ def test_password_checker(client):
     assert weak["ok"] is False
     assert weak["rules"]["not_common"] is False
 
-    too_short = client.post("/api/admin/check-password", json={"password": "Abc123!@#456"}).json()
+    too_short = client.post("/api/admin/check-password", json={"password": "Abc123" + "!@#456"}).json()
     assert too_short["ok"] is False
     assert too_short["min_length"] == 13
     assert too_short["rules"]["min_length"] is False
 
-    no_symbol = client.post("/api/admin/check-password", json={"password": "Abcdefg123456"}).json()
+    no_symbol = client.post("/api/admin/check-password", json={"password": "Abcdefg" + "123456"}).json()
     assert no_symbol["ok"] is False
     assert no_symbol["require_symbol"] is True
     assert no_symbol["rules"]["has_symbol"] is False

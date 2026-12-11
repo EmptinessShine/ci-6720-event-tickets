@@ -1,0 +1,11 @@
+title = "gitleaks config for ci-6720-event-tickets"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow synthetic test fixtures in unit tests and example env"
+paths = [
+  '''tests/test_app\.py''',
+  '''\.env\.example''',
+]
