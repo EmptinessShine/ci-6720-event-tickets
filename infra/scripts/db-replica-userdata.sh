@@ -44,6 +44,7 @@ make -C /tmp/credcheck install
 rm -rf /tmp/credcheck
 
 systemctl stop postgresql
+sleep 2
 
 # 4. Wait for primary PostgreSQL and run pg_basebackup
 REPL_PW=$(aws ssm get-parameter --region "${aws_region}" --name "/${resource_prefix}/db/repl_password" --with-decryption --query "Parameter.Value" --output text)
@@ -70,6 +71,7 @@ chmod 0700 /mnt/pgdata/16/main
 shred -u "$PG_PASSFILE"
 
 PG_CONF="/etc/postgresql/16/main/postgresql.conf"
+PG_HBA="/etc/postgresql/16/main/pg_hba.conf"
 sed -i "s|^data_directory = .*|data_directory = '/mnt/pgdata/16/main'|" "$PG_CONF"
 sed -i "s|^#listen_addresses = .*|listen_addresses = '*'|" "$PG_CONF"
 sed -i "s|^#password_encryption = .*|password_encryption = scram-sha-256|" "$PG_CONF"
@@ -80,6 +82,7 @@ logging_collector = on
 log_directory = '/var/log/postgresql'
 log_filename = 'postgresql.log'
 EOF
+echo "host    all             all             10.44.0.0/16            scram-sha-256" >> "$PG_HBA"
 
 systemctl start postgresql
 

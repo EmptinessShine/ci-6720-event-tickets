@@ -133,13 +133,16 @@ REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.items TO app_rw;
 GRANT USAGE, SELECT ON SEQUENCE public.items_id_seq TO app_rw;
 GRANT SELECT ON TABLE public.items TO app_ro;
+GRANT pg_monitor TO app_ro;
 
 SELECT pg_create_physical_replication_slot('replica_slot_1', true)
 WHERE NOT EXISTS (SELECT 1 FROM pg_replication_slots WHERE slot_name = 'replica_slot_1');
 EOF
 
+chown postgres:postgres /tmp/init_db.sql
 su - postgres -c "psql -v ON_ERROR_STOP=1 -f /tmp/init_db.sql"
 shred -u /tmp/init_db.sql
+umask 0022
 
 # 6. Logical backup to S3 every 15 minutes (meets RPO = 15 min)
 cat > /usr/local/bin/campus-pg-backup.sh <<EOF
