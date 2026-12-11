@@ -44,6 +44,8 @@ rm -rf /tmp/credcheck
 
 # 4. Move PostgreSQL data directory to /mnt/pgdata
 systemctl stop postgresql
+sleep 2
+rm -f /var/lib/postgresql/16/main/postmaster.pid
 if [ ! -d /mnt/pgdata/16/main ]; then
   mkdir -p /mnt/pgdata/16
   cp -a /var/lib/postgresql/16/main /mnt/pgdata/16/main
