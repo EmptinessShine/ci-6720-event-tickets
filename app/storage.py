@@ -30,11 +30,19 @@ class LocalStorage:
 
 class S3Storage:
     def __init__(self, bucket: str):
+        import os
+
         import boto3
         from botocore.config import Config
 
         self.bucket = bucket
-        self.client = boto3.client("s3", config=Config(signature_version="s3v4"))
+        region = os.environ.get("AWS_DEFAULT_REGION", "ap-southeast-2")
+        self.client = boto3.client(
+            "s3",
+            region_name=region,
+            endpoint_url=f"https://s3.{region}.amazonaws.com",
+            config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}),
+        )
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
         self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
