@@ -3,7 +3,12 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -y
-apt-get install -y --no-install-recommends awscli ca-certificates curl jq docker.io unattended-upgrades
+apt-get install -y --no-install-recommends unzip ca-certificates curl jq docker.io unattended-upgrades
+
+if ! command -v aws >/dev/null 2>&1; then
+  curl -sfL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip
+  unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/aws /tmp/awscliv2.zip
+fi
 dpkg-reconfigure -f noninteractive unattended-upgrades || true
 systemctl enable --now docker
 
